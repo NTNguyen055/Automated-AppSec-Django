@@ -1,5 +1,5 @@
 # 🚀 HƯỚNG DẪN TRIỂN KHAI CHI TIẾT — DEVSECOPS PIPELINE
-## Đề tài: AppSec Pipeline tích hợp SAST/SCA/DAST/IAST trên AWS + Jenkins + DockerHub
+## Đề tài: Xây dựng hệ thống DevSecOps Pipeline tích hợp AI-Assisted Vulnerability Triage cho ứng dụng Django trên AWS Cloud & Jenkins CI/CD
 
 > **Mục tiêu tài liệu:** Cung cấp quy trình, luồng hoạt động (flow) và các bước chi tiết để triển khai toàn bộ hệ thống DevSecOps.  
 > **Môi trường:** AWS Management Console (giao diện web tại https://console.aws.amazon.com), Ubuntu 22.04 LTS, Region: **ap-southeast-1 (Singapore)**  
@@ -50,8 +50,13 @@ Quá trình sẽ diễn ra hoàn toàn tự động ngay khi có code mới đ�
    - Tạo subdomain miễn phí (VD: `app-owasp` → tạo thành `app-owasp.duckdns.org`).
    - **Lưu lại token DuckDNS** (hiển thị trên trang chủ sau khi đăng nhập).
 
-4. **GitHub Repository:**
-   - Đảm bảo toàn bộ source code (bao gồm `Dockerfile`, `docker-compose.yml`, `Jenkinsfile`, thư mục `nginx/`) đã được push lên GitHub.
+4. **Tài khoản Google Gemini API (MỚI):**
+   - Truy cập **https://aistudio.google.com/app/apikey**.
+   - Đăng nhập bằng Google Account và tạo một API Key mới.
+   - **Lưu lại API Key này** để Jenkins có thể gọi LLM sinh hướng dẫn sửa lỗi.
+
+5. **GitHub Repository:**
+   - Đảm bảo toàn bộ source code (bao gồm `Dockerfile`, `docker-compose.yml`, `Jenkinsfile`, thư mục `nginx/`, `scripts/ai_triage/`) đã được push lên GitHub.
 
 ---
 
@@ -161,9 +166,11 @@ Vào **EC2 → Network & Security → Elastic IPs → Allocate Elastic IP addres
 1. **Chuẩn bị OS:** Tạo Swap 2GB. Cài Java 17.
 2. **Cài Jenkins LTS:** Thêm kho chính thức của Jenkins, cài bản LTS. Cấu hình Nginx + Self-signed SSL để truy cập Jenkins qua HTTPS (port 443 → nội bộ port 8080).
 3. **Thiết lập Jenkins lần đầu:** Truy cập `https://<IP_JENKINS>` → nhập Initial Admin Password → cài các plugin đề xuất → tạo Admin user.
-4. **Cài công cụ bảo mật:**
+4. **Cài công cụ bảo mật & AI:**
    - **Docker Engine:** Jenkins cần Docker để build image đẩy DockerHub và chạy ZAP container. Thêm user `jenkins` vào group `docker`.
-   - **Python 3 + Bandit** (SAST).
+   - **Python 3, pip & Thư viện:**
+     - Cài tool SAST: `pip install bandit`
+     - Cài thư viện AI: `pip install scikit-learn pandas google-generativeai jinja2`
    - **Trivy** (SCA — cài qua kho APT của Aqua Security).
    - **sonar-scanner CLI** (để gửi kết quả lên SonarQube).
 5. **Cài Jenkins Plugins cần thiết (qua UI):** Vào **Manage Jenkins → Plugins → Available plugins**, cài:
@@ -182,6 +189,7 @@ Vào **EC2 → Network & Security → Elastic IPs → Allocate Elastic IP addres
    | `s3-reports-bucket` | Secret text | Tên S3 bucket đã tạo |
    | `app-ec2-ssh-key` | SSH Username with private key | Nội dung file `devsecops-key.pem` |
    | `dockerhub-credentials` | Username with password | Username DockerHub + Access Token |
+   | `gemini-api-key` | Secret text | API Key của Google Gemini (Giai đoạn 0) |
 
 ---
 
@@ -201,8 +209,13 @@ Pipeline (dựa vào `Jenkinsfile`) sẽ thực thi tự động qua 9 stage:
 5. **Docker Build & Push** — Đăng nhập DockerHub bằng credentials, build image, push lên DockerHub với tag `:latest`.
 6. **Deploy to Staging** — SSH vào máy App, `docker pull` image mới, `docker compose restart` để cập nhật container đang chạy.
 7. **DAST (OWASP ZAP)** — Chạy ZAP container, quét mục tiêu `https://app-owasp.duckdns.org`, ghi nhận XSS/SQLi/CSRF findings.
-8. **IAST (Custom Middleware)** — Lấy file log `/var/log/iast-security.log` từ máy App qua SCP, phân tích và đếm các lỗi runtime mà Middleware đã bắt được trong lúc ZAP scan.
-9. **Upload S3** — Đẩy toàn bộ report (HTML/JSON) lên S3 Bucket theo cấu trúc `reports/YYYY-MM-DD_HH-MM-SS/`.
+8. **IAST (Custom Middleware)** — Lấy file log `/var/log/iast-security.log` từ máy App qua SCP.
+9. **AI-Assisted Triage (MỚI)** — Tự động xử lý bằng AI:
+   - Gom JSON của Bandit, Trivy, ZAP, IAST.
+   - Dùng ML model (`scikit-learn`) phân tích và lọc bỏ các cảnh báo giả (False Positive).
+   - Gọi Gemini API sinh hướng dẫn sửa lỗi (Remediation) cho các cảnh báo thật (True Positive).
+   - Render file báo cáo `ai_report.html`.
+10. **Upload S3** — Đẩy toàn bộ report gốc và report AI lên S3 Bucket theo cấu trúc `reports/YYYY-MM-DD_HH-MM-SS/`.
 
 ---
 
