@@ -1,0 +1,33 @@
+{% extends 'app/base.html' %}
+
+{% block title %}Edit User Profile{% endblock %}
+{% block content %}
+<h1>Edit Profile: {{ target_user.username }}</h1>
+
+{# A01:2021: IDOR Write — no ownership check. Any logged-in user can edit ANY user's profile #}
+{# by navigating to /edit_user/<any_user_id>/ #}
+{% if target_user != request.user %}
+    <p style="color:red;"><strong>⚠ You are editing another user's profile — A01:2021 IDOR Write.</strong></p>
+{% endif %}
+
+<p>Editing profile for: <strong>{{ target_user.username }}</strong> (ID: {{ target_user.id }})</p>
+
+<form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit">Save Changes</button>
+</form>
+
+<hr>
+<details>
+    <summary><strong>⚠ A01:2021 — Exploit: IDOR Write (Insecure Direct Object Reference)</strong></summary>
+    <p>This view uses the <code>user_id</code> from the URL without verifying that it belongs to the current user:</p>
+    <pre>target_user = User.objects.get(id=user_id)  # No ownership check!</pre>
+    <p>An attacker can modify any user's profile by simply changing the ID in the URL:</p>
+    <pre>/edit_user/1/   → edits user with ID 1
+/edit_user/2/   → edits user with ID 2 (even if you are user 5)</pre>
+    <p><strong>Secure fix:</strong></p>
+    <pre>if request.user.id != user_id:
+    return HttpResponse("Forbidden", status=403)</pre>
+</details>
+{% endblock %}

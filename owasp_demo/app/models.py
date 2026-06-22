@@ -41,3 +41,33 @@ class ProfileForm(forms.ModelForm):
 
 class UserSearchForm(forms.Form):
     username = forms.CharField(max_length=150, required=False)
+
+
+class YAMLImportForm(forms.Form):
+    """A06:2021: Form that accepts raw YAML input for profile import.
+    The view parsing this with yaml.load(UnsafeLoader) is vulnerable to CVE-2020-14343.
+    """
+    yaml_data = forms.CharField(
+        widget=forms.Textarea(attrs={'rows': 8, 'cols': 60, 'placeholder':
+            'bio: Hello World\nemail: new@example.com\nphone_number: "0987654321"'}),
+        label='YAML Profile Data',
+    )
+
+
+class PasswordResetForm(forms.Form):
+    """A07:2021: Insecure password reset — no token, no email verification.
+    Any anonymous user who knows a username can reset that account's password.
+    """
+    username = forms.CharField(max_length=150, label='Username')
+    new_password = forms.CharField(widget=forms.PasswordInput, label='New Password')
+
+
+class EditUserForm(forms.ModelForm):
+    """A01:2021: Mass Assignment — form exposes is_public and is bound to any user_id from URL.
+    No ownership check; any logged-in user can edit any other user's profile.
+    """
+    class Meta:
+        model = Profile
+        fields = ['email', 'phone_number', 'bio', 'is_public']
+
+    is_public = forms.BooleanField(required=False, label='Make profile public')

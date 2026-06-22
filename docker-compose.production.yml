@@ -1,0 +1,49 @@
+# ============================================================
+# docker-compose.production.yml — EC2 Production Override
+# ============================================================
+# Dùng lệnh:
+#   docker compose \
+#     -f docker-compose.yml \
+#     -f docker-compose.production.yml \
+#     --env-file .env \
+#     up -d
+#
+# File .env trên EC2 cần có:
+#   DB_PASSWORD=your_secure_password
+#   DOMAIN_NAME=yourname.duckdns.org
+#   APP_EC2_IP=x.x.x.x
+# ============================================================
+
+services:
+
+  db:
+    restart: always
+    environment:
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    ports: []              # Đóng port 5432 — không expose DB ra ngoài
+
+  app:
+    image: django-owasp:latest   # Dùng image đã build, không build lại
+    restart: always
+    environment:
+      DJANGO_SETTINGS_MODULE: owasp_demo.settings_docker
+      DATABASE_URL: postgres://django_user:${DB_PASSWORD}@db:5432/django_owasp
+      ALLOWED_HOSTS: "${DOMAIN_NAME},${APP_EC2_IP},localhost"
+    volumes:
+      - static_files:/app/owasp_demo/staticfiles    # Overwrite — bỏ source mount
+      - iast_logs:/var/log
+    command: >
+      sh -c "python manage.py migrate --noinput &&
+             python manage.py collectstatic --noinput &&
+             gunicorn --bind 0.0.0.0:8000 --workers 2
+             owasp_demo.wsgi:application"
+
+  nginx:
+    restart: always
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.production.conf:/etc/nginx/conf.d/default.conf:ro
+      - static_files:/app/owasp_demo/staticfiles:ro   # Path khớp với app volume
+      - /etc/letsencrypt:/etc/letsencrypt:ro          # Let's Encrypt certs từ host

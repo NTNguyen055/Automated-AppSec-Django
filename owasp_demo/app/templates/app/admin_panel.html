@@ -1,0 +1,58 @@
+{% extends 'app/base.html' %}
+
+{% block title %}Admin Panel{% endblock %}
+{% block content %}
+<h1>Admin Panel</h1>
+
+{# A01:2021: Privilege Escalation — accessible via ?override=1 by any authenticated user #}
+{# Normal users are denied with 403, but appending ?override=1 bypasses the is_staff check #}
+
+{% if request.GET.override == '1' %}
+    <p style="color:red;"><strong>⚠ WARNING: Access granted via debug override (?override=1). This bypasses is_staff check — A01:2021 Privilege Escalation.</strong></p>
+{% endif %}
+
+<p>Logged in as: <strong>{{ request.user.username }}</strong> | Staff: {{ request.user.is_staff }}</p>
+
+{# A02:2021: Admin panel exposes plain-text passwords stored in Profile model #}
+<h2>All Users (including plain-text passwords)</h2>
+<table border="1" cellpadding="6">
+    <thead>
+        <tr>
+            <th>ID</th>
+            <th>Username</th>
+            <th>Email</th>
+            <th>Phone</th>
+            <th>Password (plain text)</th>
+            <th>Is Staff</th>
+            <th>Is Public</th>
+            <th>Actions</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for u in users %}
+        <tr>
+            <td>{{ u.id }}</td>
+            <td>{{ u.username }}</td>
+            <td>{{ u.profile.email }}</td>
+            <td>{{ u.profile.phone_number }}</td>
+            <td><code>{{ u.profile.password }}</code></td>
+            <td>{{ u.is_staff }}</td>
+            <td>{{ u.profile.is_public }}</td>
+            <td>
+                <a href="{% url 'edit_user' u.id %}">Edit</a> |
+                <a href="{% url 'user_profile' u.id %}">View</a>
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+<hr>
+<details>
+    <summary><strong>⚠ A01:2021 — Exploit: How to Access as Regular User</strong></summary>
+    <p>Any authenticated (non-staff) user can access this page by appending <code>?override=1</code>:</p>
+    <pre>/admin_panel/?override=1</pre>
+    <p>This simulates a debug backdoor left enabled in production code.</p>
+    <p><strong>Secure fix:</strong> Remove the <code>override</code> check entirely. Only rely on <code>request.user.is_staff</code>.</p>
+</details>
+{% endblock %}

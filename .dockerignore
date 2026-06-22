@@ -1,0 +1,56 @@
+# ============================================================
+# .dockerignore — Docker Build Context Exclusions
+# Mục đích: Giảm build context size, tránh lộ secrets,
+#           tăng tốc độ build
+# ============================================================
+
+# ── Git ───────────────────────────────────────────────────
+.git
+.gitignore
+
+# ── Python artifacts ──────────────────────────────────────
+**/__pycache__
+**/*.py[cod]
+**/*.pyo
+**/*.pyd
+*.egg-info/
+dist/
+build/
+
+# ── Virtual environments ──────────────────────────────────
+venv/
+env/
+.venv/
+.env
+
+# ── Secrets (QUAN TRỌNG: không bao giờ đưa vào image) ────
+*.pem
+*.key
+*.crt
+secrets/
+.env.*
+
+# ── IDE / OS ──────────────────────────────────────────────
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# ── Django local artifacts ────────────────────────────────
+owasp_demo/db.sqlite3
+owasp_demo/staticfiles/
+owasp_demo/media/
+
+# ── Test / Coverage ───────────────────────────────────────
+.pytest_cache/
+.coverage
+htmlcov/
+security-reports/
+
+# ── Docker files (không cần trong image) ──────────────────
+docker-compose*.yml
+nginx/
+
+# ── CI/CD & Infrastructure ────────────────────────────────
+Jenkinsfile
+infrastructure/

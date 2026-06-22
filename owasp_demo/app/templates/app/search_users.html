@@ -8,6 +8,22 @@
     <button type="submit">Search</button>
 </form>
 
+{# A03:2021: Reflected XSS — search_query is rendered without escaping via |safe filter #}
+{% if search_query %}
+    <p>Search results for: <strong>{{ search_query|safe }}</strong></p>
+{% endif %}
+
+{# A03:2021: DOM-based XSS — JavaScript reads ?notification= from URL and injects into innerHTML #}
+<div id="notification"></div>
+<script>
+    const params = new URLSearchParams(window.location.search);
+    const msg = params.get('notification');
+    if (msg) {
+        // A03:2021: DOM XSS — no sanitization before setting innerHTML
+        document.getElementById('notification').innerHTML = msg;
+    }
+</script>
+
 {% if users %}
     <h2>All current users here:</h2>
     <ul>
